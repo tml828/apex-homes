@@ -140,7 +140,7 @@ Property keys are always lowercase, no spaces.
 - `handleExpReceipt(file)` — processes receipt for new expense modal
 - `processReceiptImage(file, crop)` — resizes/crops image, returns base64
 - `_cropToReceipt(canvas)` — auto-crops to receipt paper area using brightness projection (called with `crop=true`)
-- `scanExpReceipt(file, b64, mime)` — sends to Claude API (`claude-sonnet-4-6`), extracts fields
+- `scanExpReceipt(file, b64, mime)` — sends to Claude API via `_aiFetch` (Fable 5.2 → Opus 5.5 → Sonnet 4.6 fallback), extracts fields
 - `handleScanFiles(files, p)` — queues multiple files for batch scanning on property p
 - `runScan(p)` — scans all queued files for property p, bulk-adds as expenses
 - Every property expenses tab has an AI Receipt Scanner panel (tap to take/upload, select multiple, Scan All & Add)
@@ -328,7 +328,7 @@ Property keys are always lowercase, no spaces.
 - Closing Statement tab: **Clear / Cancel button** added (`clearClosingUpload(key)`) — grey ✕ Clear button appears as soon as a file is picked; resets status, preview, file input, and `window._closingData[key]`; hidden until a file is uploaded
 - Closing statement import: sale/purchase price no longer imported as a credit expense — AI prompt strengthened to exclude Sale Price from credits array; safety filter in `importClosingStatement` skips any credit entry whose amount matches `transactionPrice` (within $1)
 - Dashboard property cards sorted by purchase date descending (newest first); properties with no `pdate` sort to top (treated as most recent); `renderPropCards` applies sort before filter
-- Version string bumped to `v2026-11-26-A` (now `v2026-12-03-A`) in HTML comment and `initPin` console log to bust browser cache
+- Version string bumped to `v2026-11-26-A` (now `v2026-12-03-B`) in HTML comment and `initPin` console log to bust browser cache
 - **IRS rate constants extracted**: `IRS_SE_TAX_RATE = 0.1413`, `IRS_CAP_PASSENGER_CAR = 12200`, `IRS_CAP_HEAVY_SUV = 28900` — defined near top of script; all 3 uses of `0.1413` and both asset cap magic numbers replaced with constants; update each January
 - Bonus depreciation label corrected: was "60% in 2024, 40% in 2025" (stale); now "40% in 2025, 20% in 2026"; default bonus % changed from 60 → 20 in `openAddAsset`, `openEditAsset`, `saveAsset`, `assetDeduction`, and `updateAssetCalc`
 - **Software / Subscriptions** added to credit dropdowns (`cr-cat`, `eecr-cat`) — was in expense dropdowns but missing from credit dropdowns, blocking software refund recording
@@ -354,6 +354,8 @@ Property keys are always lowercase, no spaces.
   - Verified: both script blocks parse; headless Chromium load has no script errors; dashboard net profit, mileage year filter, card sort, and recurring extend checked against hand-calculated values
 
 - **AI scan JSON parse fix (2026-12-03)**: `_parseAIJSON(text)` helper pulls the first complete `{...}` object out of AI replies (string-aware brace matching). The old greedy `/\{[\s\S]*\}/` regex grabbed from the first `{` to the LAST `}`, so a reply with a second object or a note after the JSON failed with "Unexpected non-whitespace character after JSON". Used by `scanExpReceipt`, `scanOne`, `scanCrReceipt`, `scanEstImage`, income scan, closing statement import. Version `v2026-12-03-A`
+
+- **Smartest AI model for scans (2026-12-03)**: all Anthropic calls go through `_aiFetch(url,opts)`. It tries `AI_MODELS` in order (`claude-fable-5-2` → `claude-opus-5-5`), then the call's original model (`claude-sonnet-4-6`), on any HTTP error, refusal, or empty reply. It raises `max_tokens` to 16000 for reasoning and flattens the reply to a single text block, so `content[0].text` callers keep working. Haiku category hints pass straight through. The console logs `AI scan model:` with the model used. Version `v2026-12-03-B`
 
 ---
 
