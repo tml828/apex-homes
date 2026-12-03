@@ -73,7 +73,7 @@ DATA BACKUP REMINDER:
     Company tab → Export Backup → save JSON file weekly to iCloud/Google Drive.
     Restore: Company tab → Restore Backup → select the JSON file.
 -->
-<!-- APEX v2026-11-27-A -->
+<!-- APEX v2026-12-03-A -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -1646,6 +1646,8 @@ const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZ
 // ====== SUPABASE AUTH (email/password session) ======
 // If signed in, all Supabase calls use the session token (works with RLS).
 // If not signed in, falls back to the anon key (works until RLS is enabled).
+// Pull the first complete JSON object out of AI text (ignores extra objects/notes after it)
+function _parseAIJSON(text){text=String(text||'').replace(/```json|```/g,'');for(let st=text.indexOf('{');st!==-1;st=text.indexOf('{',st+1)){let d=0,inS=false,esc=false;for(let i=st;i<text.length;i++){const c=text[i];if(inS){if(esc)esc=false;else if(c==='\\')esc=true;else if(c==='"')inS=false;continue;}if(c==='"')inS=true;else if(c==='{')d++;else if(c==='}'&&--d===0){try{return JSON.parse(text.slice(st,i+1));}catch(e){break;}}}}return null;}
 function _authSession(){try{return JSON.parse(localStorage.getItem('apex_auth')||'null');}catch(e){return null;}}
 function _saveAuthSession(j){
   if(j&&j.access_token)localStorage.setItem('apex_auth',JSON.stringify({access_token:j.access_token,refresh_token:j.refresh_token,expires_at:j.expires_at||(Math.floor(Date.now()/1000)+(j.expires_in||3600)),email:(j.user&&j.user.email)||(_authSession()||{}).email||''}));
@@ -1989,7 +1991,7 @@ async function runIncomeScan(){if(!_incomeScanFiles.length)return;const btn=docu
 try{
 for(const file of _incomeScanFiles){
   if(!file.type.startsWith('image/')){setEl('income-scan-status',`Skipped ${esc(file.name)}: not an image`);continue;}
-  try{const b64=await new Promise((res,rej)=>{const r=new FileReader();r.onload=ev=>res(ev.target.result.split(',')[1]);r.onerror=rej;r.readAsDataURL(file);});const resp=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:getAuthHeaders(),body:JSON.stringify({model:'claude-sonnet-4-6',max_tokens:300,messages:[{role:'user',content:[{type:'image',source:{type:'base64',media_type:file.type,data:b64}},{type:'text',text:'Extract from this payment/check: amount, date (YYYY-MM-DD), payer name, description. JSON only: {"amount":0,"date":"","payer":"","desc":""}'}]}]})});const data=await resp.json();const _im=(data.content?.[0]?.text||'').match(/\{[\s\S]*\}/);const parsed=_im?JSON.parse(_im[0]):{};let receiptUrl='';try{const path='receipts/income-'+Date.now()+'-'+file.name.replace(/[^a-z0-9.]/gi,'-');receiptUrl=await uploadToStorage(file,path);}catch(upErr){console.warn('Income receipt upload failed, skipping receipt attachment:',upErr);}const inc={id:'inc-'+Date.now().toString(36),amount:parseFloat(parsed.amount)||0,date:parsed.date||new Date().toLocaleDateString('en-CA'),payer:parsed.payer||'',desc:parsed.desc||file.name,cat:'Check'};if(receiptUrl)inc.receipt=receiptUrl;if(!propData._income)propData._income=[];propData._income.push(inc);}catch(err){console.error(err);}
+  try{const b64=await new Promise((res,rej)=>{const r=new FileReader();r.onload=ev=>res(ev.target.result.split(',')[1]);r.onerror=rej;r.readAsDataURL(file);});const resp=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:getAuthHeaders(),body:JSON.stringify({model:'claude-sonnet-4-6',max_tokens:300,messages:[{role:'user',content:[{type:'image',source:{type:'base64',media_type:file.type,data:b64}},{type:'text',text:'Extract from this payment/check: amount, date (YYYY-MM-DD), payer name, description. JSON only: {"amount":0,"date":"","payer":"","desc":""}'}]}]})});const data=await resp.json();const parsed=_parseAIJSON(data.content?.[0]?.text)||{};let receiptUrl='';try{const path='receipts/income-'+Date.now()+'-'+file.name.replace(/[^a-z0-9.]/gi,'-');receiptUrl=await uploadToStorage(file,path);}catch(upErr){console.warn('Income receipt upload failed, skipping receipt attachment:',upErr);}const inc={id:'inc-'+Date.now().toString(36),amount:parseFloat(parsed.amount)||0,date:parsed.date||new Date().toLocaleDateString('en-CA'),payer:parsed.payer||'',desc:parsed.desc||file.name,cat:'Check'};if(receiptUrl)inc.receipt=receiptUrl;if(!propData._income)propData._income=[];propData._income.push(inc);}catch(err){console.error(err);}
 }
 _incomeScanFiles=[];const q=document.getElementById('income-scan-queue');if(q)q.innerHTML='';save();renderIncome();
 }finally{if(btn){btn.disabled=false;btn.innerHTML='<svg class="ico"><use href="#ico-sparkles"/></svg> Scan All & Add';btn.style.display='none';}}}
@@ -3698,7 +3700,7 @@ async function scanEstImage(b64,mime,fallbackFile){
     const resp=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:getAuthHeaders(),body:JSON.stringify({model:"claude-sonnet-4-6",max_tokens:700,messages:[{role:"user",content:[{type:"image",source:{type:"base64",media_type:imgMime,data:imgB64}},{type:"text",text:"You are an expert contractor estimate reader. Extract data from this estimate document and respond ONLY with raw JSON (no markdown, no explanation).\n\nIMPORTANT for date: use ONLY a clear estimate or document date. Do NOT use copyright years or footer years. Return null if none found.\n\nRespond ONLY with this JSON:\n{\"contractor\":\"Company or person name\",\"job\":\"Brief job type e.g. Roofing, HVAC, Plumbing\",\"amount\":12345.00,\"phone\":\"phone number or null\",\"email\":\"email or null\",\"date\":\"YYYY-MM-DD or null\",\"notes\":\"Brief scope summary or null\"}"}]}]})});
     if(!resp.ok)throw new Error(await resp.text());
     const data=await resp.json();
-    const _m=(data.content?.[0]?.text||"").match(/\{[\s\S]*\}/);if(!_m)throw new Error("AI did not return readable data — try a clearer image");const parsed=JSON.parse(_m[0]);
+    const parsed=_parseAIJSON(data.content?.[0]?.text);if(!parsed)throw new Error("AI did not return readable data — try a clearer image");
     if(parsed.contractor)document.getElementById("est-contractor").value=parsed.contractor;
     if(parsed.job)document.getElementById("est-job").value=parsed.job;
     if(parsed.amount){document.getElementById("est-amount").value=String(parsed.amount).replace(/[^0-9.\-]/g,'');}
@@ -3720,7 +3722,7 @@ async function scanCrReceipt(f,preB64=null,preMime=null){
     const resp=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:getAuthHeaders(),body:JSON.stringify({model:"claude-sonnet-4-6",max_tokens:600,messages:[{role:"user",content:[{type:"image",source:{type:"base64",media_type:processed.mime,data:b64}},{type:"text",text:"You are an expert real estate expense categorizer. Extract data from this refund or credit receipt and respond ONLY with raw JSON (no markdown).\n\nCategories (pick the BEST match):\n- \"Insurance Refund\" → insurance refunds or credits\n- \"Material Return\" → returned materials or supplies\n- \"Overpayment Refund\" → overpayment credits\n- \"Labor / Contractor\" → contractor credits\n- \"Materials & Supplies\" → supply credits\n- \"Other\" → anything that does not fit above\n\nIMPORTANT: For the date, use ONLY a clear transaction date printed on the receipt. Do NOT use copyright years, website footer years, or manufacturer dates. If no clear transaction date is visible, return null for date.\n\nRespond ONLY with this JSON:\n{\"amount\":123.45,\"desc\":\"Brief 4-6 word description\",\"vendor\":\"Store or person name\",\"date\":\"YYYY-MM-DD or null\",\"cat\":\"exact category from list\"}"}]}]})});
     if(!resp.ok)throw new Error(await resp.text());
     const data=await resp.json();
-    const _m=(data.content?.[0]?.text||"").match(/\{[\s\S]*\}/);if(!_m)throw new Error("AI did not return readable data — try a clearer image");const parsed=JSON.parse(_m[0]);
+    const parsed=_parseAIJSON(data.content?.[0]?.text);if(!parsed)throw new Error("AI did not return readable data — try a clearer image");
     if(parsed.amount){const amt=String(parsed.amount).replace(/[^0-9.\-]/g,'');document.getElementById("cr-amt").value=amt;}
     if(parsed.desc)document.getElementById("cr-desc").value=parsed.desc;
     if(parsed.vendor)document.getElementById("cr-vendor").value=parsed.vendor;
@@ -3987,9 +3989,8 @@ async function scanExpReceipt(f,preB64=null,preMime=null){
     const data=await resp.json();
     let rawText=(data.content[0].text||'').trim();
     // Extract JSON even if model wrapped response in explanation text
-    const jsonMatch=rawText.match(/\{[\s\S]*\}/);
-    if(!jsonMatch)throw new Error('No JSON in response');
-    const parsed=JSON.parse(jsonMatch[0].replace(/```json|```/g,'').trim());
+    const parsed=_parseAIJSON(rawText);
+    if(!parsed)throw new Error('AI did not return readable data — try a clearer image');
     console.log('AI scan result:',JSON.stringify(parsed));
     if(parsed.amount){const amt=String(parsed.amount).replace(/[^0-9.\-]/g,'');document.getElementById("exp-amt").value=amt;}
     if(parsed.desc)document.getElementById("exp-desc").value=parsed.desc;
@@ -4023,7 +4024,7 @@ function renderQ(p){const q=document.getElementById("sq-"+p)||document.getElemen
 async function scanOne(f,p,i){
   try{const processed=await processReceiptImage(f,true);const uncropped=await processReceiptImage(f,false);
     const resp=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:getAuthHeaders(),body:JSON.stringify({model:"claude-sonnet-4-6",max_tokens:600,messages:[{role:"user",content:[{type:"image",source:{type:"base64",media_type:uncropped.mime,data:uncropped.b64}},{type:"text",text:"Extract data from this receipt/invoice/order. It may be a photo, screenshot, Amazon order, Zelle payment, bank statement, or any purchase record. Respond ONLY with raw JSON (no markdown).\n\nCategories (pick the BEST match):\n- \"Labor / Contractor\" → any worker, contractor, handyman, labor charges\n- \"Materials & Supplies\" → hardware, tools, fixtures, appliances, Home Depot, Menards, Amazon\n- \"Utilities\" → electric, gas, water, sewer, trash, internet for property\n- \"Painting\" → paint, primer, painting labor\n- \"Plumbing\" → pipes, faucets, toilets, water heater\n- \"Electrical\" → wiring, outlets, panels, lighting\n- \"Closing Costs\" → title fees, agent commissions, deed prep, settlement, transfer tax\n- \"Property Tax\" → county/city tax bills\n- \"Insurance\" → property insurance, home warranty\n- \"HOA Fees\" → homeowner association dues\n- \"Marketing / Advertising\" → listing photos, staging, ads\n- \"Permits & Fees\" → building permits, inspection fees\n- \"Landscaping\" → lawn, trees, mulch, snow removal\n- \"Legal / Accounting\" → attorney, CPA, legal fees\n- \"Software / Subscriptions\" → apps, software, online services\n- \"Meals (50% deductible)\" → business meals, restaurants, food with clients/contractors\n- \"Other\" → anything that does not fit above\n\nIMPORTANT: For orders with multiple items, use the ORDER TOTAL as the amount.\nIMPORTANT: For the date, use ONLY a clear purchase/transaction date printed on the receipt. Do NOT use copyright years, website footer years, or manufacturer dates. If no clear transaction date is visible, return null for date.\n\nRespond ONLY with this JSON:\n{\"amount\":123.45,\"desc\":\"Brief 4-6 word description\",\"vendor\":\"Store name\",\"date\":\"YYYY-MM-DD or null\",\"cat\":\"exact category from list\"}"}]}]})});
-    if(!resp.ok){const errText=await resp.text().catch(()=>"");console.error("Anthropic API error:",resp.status,errText.slice(0,200));return{ok:false,err:resp.status+" "+errText.slice(0,100)};}const data=await resp.json();let rawText=(data.content[0].text||'').trim();const jsonMatch=rawText.match(/\{[\s\S]*\}/);if(!jsonMatch)throw new Error('No JSON in response');const parsed=JSON.parse(jsonMatch[0].replace(/```json|```/g,'').trim());
+    if(!resp.ok){const errText=await resp.text().catch(()=>"");console.error("Anthropic API error:",resp.status,errText.slice(0,200));return{ok:false,err:resp.status+" "+errText.slice(0,100)};}const data=await resp.json();let rawText=(data.content[0].text||'').trim();const parsed=_parseAIJSON(rawText);if(!parsed)throw new Error('AI did not return readable data');
     return{ok:true,data:parsed,b64:processed.b64,mime:processed.mime};
   }catch(ex){console.error("scan error:",ex?.message||String(ex));return{ok:false,err:ex?.message};}
 }
@@ -4597,7 +4598,7 @@ function updateAuthStatus(){
   }
 }
 
-function initPin(){console.log("Apex Homes v2026-11-27-A loaded");
+function initPin(){console.log("Apex Homes v2026-12-03-A loaded");
   initAuth();
   const s=document.getElementById('pin-screen');if(!s)return;
   if(sessionStorage.getItem('apex_unlocked')==='1'){s.style.display='none';return;}
@@ -5251,9 +5252,9 @@ netAmount = total amount buyer actually paid out of pocket (sum of all debits in
   if(!resp.ok){const t=await resp.text().catch(()=>'');throw new Error('API '+resp.status+': '+t.slice(0,120));}
   const json = await resp.json();
   const text = json.content?.[0]?.text||'';
-  const m = text.match(/\{[\s\S]*\}/);
-  if(!m) throw new Error('No JSON in response: '+text.slice(0,100));
-  return JSON.parse(m[0]);
+  const parsed = _parseAIJSON(text);
+  if(!parsed) throw new Error('AI did not return readable data: '+text.slice(0,100));
+  return parsed;
 }
 
 function renderClosingPreview(key, data){

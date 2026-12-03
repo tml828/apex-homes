@@ -328,7 +328,7 @@ Property keys are always lowercase, no spaces.
 - Closing Statement tab: **Clear / Cancel button** added (`clearClosingUpload(key)`) — grey ✕ Clear button appears as soon as a file is picked; resets status, preview, file input, and `window._closingData[key]`; hidden until a file is uploaded
 - Closing statement import: sale/purchase price no longer imported as a credit expense — AI prompt strengthened to exclude Sale Price from credits array; safety filter in `importClosingStatement` skips any credit entry whose amount matches `transactionPrice` (within $1)
 - Dashboard property cards sorted by purchase date descending (newest first); properties with no `pdate` sort to top (treated as most recent); `renderPropCards` applies sort before filter
-- Version string bumped to `v2026-11-26-A` (now `v2026-11-27-A`) in HTML comment and `initPin` console log to bust browser cache
+- Version string bumped to `v2026-11-26-A` (now `v2026-12-03-A`) in HTML comment and `initPin` console log to bust browser cache
 - **IRS rate constants extracted**: `IRS_SE_TAX_RATE = 0.1413`, `IRS_CAP_PASSENGER_CAR = 12200`, `IRS_CAP_HEAVY_SUV = 28900` — defined near top of script; all 3 uses of `0.1413` and both asset cap magic numbers replaced with constants; update each January
 - Bonus depreciation label corrected: was "60% in 2024, 40% in 2025" (stale); now "40% in 2025, 20% in 2026"; default bonus % changed from 60 → 20 in `openAddAsset`, `openEditAsset`, `saveAsset`, `assetDeduction`, and `updateAssetCalc`
 - **Software / Subscriptions** added to credit dropdowns (`cr-cat`, `eecr-cat`) — was in expense dropdowns but missing from credit dropdowns, blocking software refund recording
@@ -352,6 +352,8 @@ Property keys are always lowercase, no spaces.
   - XSS: `esc()` on backup/snapshot error messages, task-dropdown addresses, balance-sheet and P&L property addresses
   - Hourly backup failures logged to console; localStorage-full fallback logged instead of swallowed
   - Verified: both script blocks parse; headless Chromium load has no script errors; dashboard net profit, mileage year filter, card sort, and recurring extend checked against hand-calculated values
+
+- **AI scan JSON parse fix (2026-12-03)**: `_parseAIJSON(text)` helper pulls the first complete `{...}` object out of AI replies (string-aware brace matching). The old greedy `/\{[\s\S]*\}/` regex grabbed from the first `{` to the LAST `}`, so a reply with a second object or a note after the JSON failed with "Unexpected non-whitespace character after JSON". Used by `scanExpReceipt`, `scanOne`, `scanCrReceipt`, `scanEstImage`, income scan, closing statement import. Version `v2026-12-03-A`
 
 ---
 
