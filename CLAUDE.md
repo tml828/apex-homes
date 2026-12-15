@@ -328,7 +328,7 @@ Property keys are always lowercase, no spaces.
 - Closing Statement tab: **Clear / Cancel button** added (`clearClosingUpload(key)`) — grey ✕ Clear button appears as soon as a file is picked; resets status, preview, file input, and `window._closingData[key]`; hidden until a file is uploaded
 - Closing statement import: sale/purchase price no longer imported as a credit expense — AI prompt strengthened to exclude Sale Price from credits array; safety filter in `importClosingStatement` skips any credit entry whose amount matches `transactionPrice` (within $1)
 - Dashboard property cards sorted by purchase date descending (newest first); properties with no `pdate` sort to top (treated as most recent); `renderPropCards` applies sort before filter
-- Version string bumped to `v2026-11-26-A` (now `v2026-12-15-A`) in HTML comment and `initPin` console log to bust browser cache
+- Version string bumped to `v2026-11-26-A` (now `v2026-12-15-B`) in HTML comment and `initPin` console log to bust browser cache
 - **IRS rate constants extracted**: `IRS_SE_TAX_RATE = 0.1413`, `IRS_CAP_PASSENGER_CAR = 12200`, `IRS_CAP_HEAVY_SUV = 28900` — defined near top of script; all 3 uses of `0.1413` and both asset cap magic numbers replaced with constants; update each January
 - Bonus depreciation label corrected: was "60% in 2024, 40% in 2025" (stale); now "40% in 2025, 20% in 2026"; default bonus % changed from 60 → 20 in `openAddAsset`, `openEditAsset`, `saveAsset`, `assetDeduction`, and `updateAssetCalc`
 - **Software / Subscriptions** added to credit dropdowns (`cr-cat`, `eecr-cat`) — was in expense dropdowns but missing from credit dropdowns, blocking software refund recording
@@ -358,6 +358,8 @@ Property keys are always lowercase, no spaces.
 - **Smartest AI model for scans (2026-12-03)**: all Anthropic calls go through `_aiFetch(url,opts)`. It tries `AI_MODELS` in order (`claude-fable-5-2` → `claude-opus-5-5`), then the call's original model (`claude-sonnet-4-6`), on any HTTP error, refusal, or empty reply. It raises `max_tokens` to 16000 for reasoning and flattens the reply to a single text block, so `content[0].text` callers keep working. Haiku category hints pass straight through. The console logs `AI scan model:` with the model used. Version `v2026-12-03-B`
 
 - **Leaked Anthropic key removed (2026-12-15)**: Anthropic disabled the hardcoded key (`sk-ant-api03-fxg…_AAA`) as exposed. Hardcoded fallback deleted from `getApiKey()`; stored copies of the revoked key auto-cleared; `_aiFetch` shows a clear message when no key is set or the key is rejected (401). User must create a new key in Console and paste it on each device. Note: the old key remains in git history but is dead. Version `v2026-12-15-A`
+
+- **AI key setup on phone + desktop (2026-12-15)**: header `⚡ Set AI Key` button (`#api-key-btn`) now shows whenever the device has no key (`updateApiKeyBtn` runs at startup) and hides once saved; Company tab status no longer says "Using built-in key". Verified in headless Chromium at iPhone 13 and 1366px desktop: revoked key auto-cleared, button visible, scan shows the no-key message, saving a key works and hides the button, no script errors. Note: `IS_CLAUDE_AI` is true on `file://` and `localhost`, so test over `127.0.0.1`. Version `v2026-12-15-B`
 
 ---
 

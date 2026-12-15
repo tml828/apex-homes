@@ -73,7 +73,7 @@ DATA BACKUP REMINDER:
     Company tab → Export Backup → save JSON file weekly to iCloud/Google Drive.
     Restore: Company tab → Restore Backup → select the JSON file.
 -->
-<!-- APEX v2026-12-15-A -->
+<!-- APEX v2026-12-15-B -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -2725,7 +2725,7 @@ function restoreCompanyInfo(){
 function renderCoApiKeyStatus(){
   const el=document.getElementById('co-apikey-status');if(!el)return;
   const stored=localStorage.getItem('apex_anthropic_key');
-  el.innerHTML=stored?'<span style="color:var(--green)">✓ Custom key saved on this device</span>':'<span style="color:var(--text2)">Using built-in key</span>';
+  el.innerHTML=stored?'<span style="color:var(--green)">✓ AI key saved on this device</span>':'<span style="color:var(--amber)">No key on this device — AI scanning is off</span>';
 }
 function saveApiKeyFromCompany(){
   const k=document.getElementById('co-apikey-input')?.value.trim();
@@ -2739,7 +2739,7 @@ function clearApiKeyFromCompany(){
   localStorage.removeItem('apex_anthropic_key');
   const inp=document.getElementById('co-apikey-input');if(inp)inp.value='';
   renderCoApiKeyStatus();updateApiKeyBtn();
-  alert('Custom key cleared — using built-in key.');
+  alert('AI key cleared from this device.');
 }
 
 // ====== BANK ACCOUNTS ======
@@ -4566,6 +4566,7 @@ function getApiKey(){const k=localStorage.getItem('apex_anthropic_key')||'';if(k
 function saveApiKey(){const k=document.getElementById('apikey-input')?.value.trim();if(k){localStorage.setItem('apex_anthropic_key',k);save();}updateApiKeyBtn();closeModal('m-apikey');}
 function clearApiKey(){localStorage.removeItem('apex_anthropic_key');updateApiKeyBtn();}
 function updateApiKeyBtn(){
+  const hb=document.getElementById('api-key-btn');if(hb)hb.style.display=(!IS_CLAUDE_AI&&!getApiKey())?'':'none';
   const k=getApiKey();const btn=document.getElementById('apikey-btn');
   if(btn){btn.style.background=k?'#10b981':'var(--gold)';btn.style.color=k?'#fff':'#0a0b0f';}
   const st=document.getElementById('apikey-status');if(st)st.innerHTML=k&&k.startsWith('sk-ant-')?'<span style="color:var(--green)">✓ Key set</span>':'<span style="color:var(--amber)">No key — AI features disabled</span>';
@@ -4626,7 +4627,7 @@ function updateAuthStatus(){
   }
 }
 
-function initPin(){console.log("Apex Homes v2026-12-15-A loaded");
+function initPin(){console.log("Apex Homes v2026-12-15-B loaded");
   initAuth();
   const s=document.getElementById('pin-screen');if(!s)return;
   if(sessionStorage.getItem('apex_unlocked')==='1'){s.style.display='none';return;}
@@ -6663,6 +6664,9 @@ window.addEventListener('unhandledrejection',function(e){console.error('Unhandle
   }
   window.appConfirm=appConfirm;
 })();
+
+document.addEventListener('DOMContentLoaded',()=>{try{updateApiKeyBtn();}catch(e){}});
+if(document.readyState!=='loading'){try{updateApiKeyBtn();}catch(e){}}
 </script>
 
 <div class="mo" id="m-asset" onclick="if(event.target===this)closeModal('m-asset')">
