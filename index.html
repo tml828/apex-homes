@@ -73,7 +73,7 @@ DATA BACKUP REMINDER:
     Company tab → Export Backup → save JSON file weekly to iCloud/Google Drive.
     Restore: Company tab → Restore Backup → select the JSON file.
 -->
-<!-- APEX v2026-12-03-B -->
+<!-- APEX v2026-12-15-A -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -2209,6 +2209,7 @@ const DEFAULT_PIN='0828';
 // AI calls: try the smartest model first, fall back automatically so scans never break.
 const AI_MODELS=['claude-fable-5-2','claude-opus-5-5'];
 async function _aiFetch(url,opts){
+  if(!getApiKey()&&!IS_CLAUDE_AI)throw new Error('No AI key on this device — tap the 🔑 key button (or Company tab → API Key) and paste your new Anthropic key');
   let body;try{body=JSON.parse(opts.body);}catch(e){return fetch(url,opts);}
   const orig=body.model;
   if(/haiku/.test(orig||''))return fetch(url,opts); // quick category hints stay fast
@@ -2219,6 +2220,7 @@ async function _aiFetch(url,opts){
     if(m!==orig)b.max_tokens=Math.max(body.max_tokens||0,16000); // room for reasoning
     try{
       const r=await fetch(url,{...opts,body:JSON.stringify(b)});
+      if(r.status===401)throw new Error('AI key rejected — it may be disabled. Create a new key at console.anthropic.com and paste it in the 🔑 key button');
       if(!r.ok){last=r;console.warn('AI model',m,'failed',r.status);continue;}
       const d=await r.json();
       if(d.stop_reason==='refusal'){console.warn('AI model',m,'declined');continue;}
@@ -4560,7 +4562,7 @@ function resetLogo(){try{localStorage.removeItem('apex_logo');delete propData._l
 
 // ====== AI KEY ======
 
-function getApiKey(){const _f=['sk-ant-api03-fxg_q-0tT71G4KjQBzbaS_zhrfXpFN3RlyqyCZRoLIImSRBydHn62AhI','KXxqEpWGl1C3N6xbIEAgR7L3mbop_A-xVrb_AAA'];return localStorage.getItem('apex_anthropic_key')||_f.join('');}
+function getApiKey(){const k=localStorage.getItem('apex_anthropic_key')||'';if(k.startsWith('sk-ant-api03-fxg_q-')){localStorage.removeItem('apex_anthropic_key');return '';}return k;} // revoked key auto-cleared; key is entered per device in Settings and never stored in code or cloud
 function saveApiKey(){const k=document.getElementById('apikey-input')?.value.trim();if(k){localStorage.setItem('apex_anthropic_key',k);save();}updateApiKeyBtn();closeModal('m-apikey');}
 function clearApiKey(){localStorage.removeItem('apex_anthropic_key');updateApiKeyBtn();}
 function updateApiKeyBtn(){
@@ -4624,7 +4626,7 @@ function updateAuthStatus(){
   }
 }
 
-function initPin(){console.log("Apex Homes v2026-12-03-B loaded");
+function initPin(){console.log("Apex Homes v2026-12-15-A loaded");
   initAuth();
   const s=document.getElementById('pin-screen');if(!s)return;
   if(sessionStorage.getItem('apex_unlocked')==='1'){s.style.display='none';return;}

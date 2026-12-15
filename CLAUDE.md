@@ -24,7 +24,7 @@ propImgs   — property photo URLs keyed by property name
 window._mileage — mileage trip log array
 ```
 
-Supabase credentials are hardcoded in the file — **do not remove them**. They are the fallback so receipt scanning and sync work on every device without setup.
+Supabase anon credentials are hardcoded in the file — **do not remove them** (public by design; RLS protects data). The Anthropic key is NOT hardcoded — see Critical Rule 2.
 
 ### Properties
 ALL properties are built dynamically via `buildPropPage(key)` — no hardcoded pages.
@@ -44,7 +44,7 @@ Property keys are always lowercase, no spaces.
 
 1. **`html { width:100vw !important }`** — must stay. Without it the page collapses to 16px wide and goes blank. Never add `html` to any `.ico` selector.
 
-2. **API keys hardcoded** — `getApiKey()` has a hardcoded Anthropic key fallback. `SB_KEY` is hardcoded. Both are intentional.
+2. **Anthropic key is NEVER hardcoded** (changed 2026-12-15) — the old hardcoded key was found in the public repo and disabled by Anthropic. `getApiKey()` reads only localStorage `apex_anthropic_key`, entered per device via the 🔑 key button / Company tab; it auto-clears the revoked key. Never put an Anthropic key in code, git, or the cloud payload. `SB_KEY` (Supabase anon key) stays hardcoded — it is public by design and protected by RLS.
 
 3. **Async upload functions** — `handleExpReceipt`, `handleEditExpReceipt`, `uploadToStorage`, `processReceiptImage` must ALL be `async`. Without it, `await` silently returns `undefined` and uploads fail silently.
 
@@ -328,7 +328,7 @@ Property keys are always lowercase, no spaces.
 - Closing Statement tab: **Clear / Cancel button** added (`clearClosingUpload(key)`) — grey ✕ Clear button appears as soon as a file is picked; resets status, preview, file input, and `window._closingData[key]`; hidden until a file is uploaded
 - Closing statement import: sale/purchase price no longer imported as a credit expense — AI prompt strengthened to exclude Sale Price from credits array; safety filter in `importClosingStatement` skips any credit entry whose amount matches `transactionPrice` (within $1)
 - Dashboard property cards sorted by purchase date descending (newest first); properties with no `pdate` sort to top (treated as most recent); `renderPropCards` applies sort before filter
-- Version string bumped to `v2026-11-26-A` (now `v2026-12-03-B`) in HTML comment and `initPin` console log to bust browser cache
+- Version string bumped to `v2026-11-26-A` (now `v2026-12-15-A`) in HTML comment and `initPin` console log to bust browser cache
 - **IRS rate constants extracted**: `IRS_SE_TAX_RATE = 0.1413`, `IRS_CAP_PASSENGER_CAR = 12200`, `IRS_CAP_HEAVY_SUV = 28900` — defined near top of script; all 3 uses of `0.1413` and both asset cap magic numbers replaced with constants; update each January
 - Bonus depreciation label corrected: was "60% in 2024, 40% in 2025" (stale); now "40% in 2025, 20% in 2026"; default bonus % changed from 60 → 20 in `openAddAsset`, `openEditAsset`, `saveAsset`, `assetDeduction`, and `updateAssetCalc`
 - **Software / Subscriptions** added to credit dropdowns (`cr-cat`, `eecr-cat`) — was in expense dropdowns but missing from credit dropdowns, blocking software refund recording
@@ -357,6 +357,8 @@ Property keys are always lowercase, no spaces.
 
 - **Smartest AI model for scans (2026-12-03)**: all Anthropic calls go through `_aiFetch(url,opts)`. It tries `AI_MODELS` in order (`claude-fable-5-2` → `claude-opus-5-5`), then the call's original model (`claude-sonnet-4-6`), on any HTTP error, refusal, or empty reply. It raises `max_tokens` to 16000 for reasoning and flattens the reply to a single text block, so `content[0].text` callers keep working. Haiku category hints pass straight through. The console logs `AI scan model:` with the model used. Version `v2026-12-03-B`
 
+- **Leaked Anthropic key removed (2026-12-15)**: Anthropic disabled the hardcoded key (`sk-ant-api03-fxg…_AAA`) as exposed. Hardcoded fallback deleted from `getApiKey()`; stored copies of the revoked key auto-cleared; `_aiFetch` shows a clear message when no key is set or the key is rejected (401). User must create a new key in Console and paste it on each device. Note: the old key remains in git history but is dead. Version `v2026-12-15-A`
+
 ---
 
 ## Developer Rules (Ongoing)
@@ -369,7 +371,7 @@ Property keys are always lowercase, no spaces.
 ## Audit Scores (last assessed 2026-11-27)
 | Area | Score | Main remaining gap |
 |---|---|---|
-| Security | 52/100 | Anthropic API key in public git history — rotate at console.anthropic.com |
+| Security | 64/100 | AI key lives in browser localStorage per device (still visible to anyone with the unlocked device); a server-side proxy would be safer |
 | Performance | 74/100 | `refreshSite()` still rebuilds full DOM on tab switches and year changes |
 | Reliability | 86/100 | Offline-start then edit can still push a stale local copy over newer cloud data (needs a merge strategy) |
 | Data Integrity | 90/100 | Whole-document last-write-wins sync: two devices editing within ~5s can drop each other's change |
