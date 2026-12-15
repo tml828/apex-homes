@@ -73,7 +73,7 @@ DATA BACKUP REMINDER:
     Company tab → Export Backup → save JSON file weekly to iCloud/Google Drive.
     Restore: Company tab → Restore Backup → select the JSON file.
 -->
-<!-- APEX v2026-12-15-B -->
+<!-- APEX v2026-12-15-C -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -4627,7 +4627,7 @@ function updateAuthStatus(){
   }
 }
 
-function initPin(){console.log("Apex Homes v2026-12-15-B loaded");
+function initPin(){console.log("Apex Homes v2026-12-15-C loaded");
   initAuth();
   const s=document.getElementById('pin-screen');if(!s)return;
   if(sessionStorage.getItem('apex_unlocked')==='1'){s.style.display='none';return;}
@@ -6667,6 +6667,12 @@ window.addEventListener('unhandledrejection',function(e){console.error('Unhandle
 
 document.addEventListener('DOMContentLoaded',()=>{try{updateApiKeyBtn();}catch(e){}});
 if(document.readyState!=='loading'){try{updateApiKeyBtn();}catch(e){}}
+
+// Auto-update: if the live site has a newer version than this page, reload once to get it
+const APP_VERSION='v2026-12-15-C';
+async function _checkForUpdate(){try{const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/<!-- APEX (v[\d-]+-[A-Z]) -->/);if(m&&m[1]!==APP_VERSION&&sessionStorage.getItem('apex_upd')!==m[1]){sessionStorage.setItem('apex_upd',m[1]);location.replace(location.pathname+'?v='+Date.now());}}catch(e){}}
+setTimeout(_checkForUpdate,3000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')_checkForUpdate();});
 </script>
 
 <div class="mo" id="m-asset" onclick="if(event.target===this)closeModal('m-asset')">
