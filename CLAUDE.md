@@ -328,7 +328,7 @@ Property keys are always lowercase, no spaces.
 - Closing Statement tab: **Clear / Cancel button** added (`clearClosingUpload(key)`) — grey ✕ Clear button appears as soon as a file is picked; resets status, preview, file input, and `window._closingData[key]`; hidden until a file is uploaded
 - Closing statement import: sale/purchase price no longer imported as a credit expense — AI prompt strengthened to exclude Sale Price from credits array; safety filter in `importClosingStatement` skips any credit entry whose amount matches `transactionPrice` (within $1)
 - Dashboard property cards sorted by purchase date descending (newest first); properties with no `pdate` sort to top (treated as most recent); `renderPropCards` applies sort before filter
-- Version string bumped to `v2026-11-26-A` (now `v2026-12-15-C`) in HTML comment and `initPin` console log to bust browser cache
+- Version string bumped to `v2026-11-26-A` (now `v2026-12-15-D`) in HTML comment and `initPin` console log to bust browser cache
 - **IRS rate constants extracted**: `IRS_SE_TAX_RATE = 0.1413`, `IRS_CAP_PASSENGER_CAR = 12200`, `IRS_CAP_HEAVY_SUV = 28900` — defined near top of script; all 3 uses of `0.1413` and both asset cap magic numbers replaced with constants; update each January
 - Bonus depreciation label corrected: was "60% in 2024, 40% in 2025" (stale); now "40% in 2025, 20% in 2026"; default bonus % changed from 60 → 20 in `openAddAsset`, `openEditAsset`, `saveAsset`, `assetDeduction`, and `updateAssetCalc`
 - **Software / Subscriptions** added to credit dropdowns (`cr-cat`, `eecr-cat`) — was in expense dropdowns but missing from credit dropdowns, blocking software refund recording
@@ -362,6 +362,8 @@ Property keys are always lowercase, no spaces.
 - **AI key setup on phone + desktop (2026-12-15)**: header `⚡ Set AI Key` button (`#api-key-btn`) now shows whenever the device has no key (`updateApiKeyBtn` runs at startup) and hides once saved; Company tab status no longer says "Using built-in key". Verified in headless Chromium at iPhone 13 and 1366px desktop: revoked key auto-cleared, button visible, scan shows the no-key message, saving a key works and hides the button, no script errors. Note: `IS_CLAUDE_AI` is true on `file://` and `localhost`, so test over `127.0.0.1`. Version `v2026-12-15-B`
 
 - **Auto-update for stale phone cache (2026-12-15)**: iPhone kept serving old code. `_checkForUpdate()` fetches the page with `cache:'no-store'` 3s after load and whenever the app returns to view; if the `<!-- APEX vX -->` comment differs from `APP_VERSION`, it reloads once (guarded by sessionStorage `apex_upd`). **When bumping the version, change the HTML comment, `initPin` log AND `APP_VERSION` together.** Version `v2026-12-15-C`
+
+- **Cloud no longer restores an AI key (2026-12-15)**: `loadData` used to copy `anthropicKey` from old cloud data into localStorage when a device had none, which could put an old key back on a phone. Removed. Version `v2026-12-15-D`
 
 ---
 
