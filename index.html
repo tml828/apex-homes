@@ -73,7 +73,7 @@ DATA BACKUP REMINDER:
     Company tab → Export Backup → save JSON file weekly to iCloud/Google Drive.
     Restore: Company tab → Restore Backup → select the JSON file.
 -->
-<!-- APEX v2026-12-15-D -->
+<!-- APEX v2026-12-18-A -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -2733,10 +2733,10 @@ function saveApiKeyFromCompany(){
   localStorage.setItem('apex_anthropic_key',k);
   document.getElementById('co-apikey-input').value='';
   renderCoApiKeyStatus();updateApiKeyBtn();
-  alert('API key saved.');
+  pushApiKeyToCloud(k).then(ok=>alert(ok?'API key saved — your other devices will get it when you sign in.':'API key saved on this device (could not sync to your account — check sign-in).'));
 }
 function clearApiKeyFromCompany(){
-  localStorage.removeItem('apex_anthropic_key');
+  localStorage.removeItem('apex_anthropic_key');pushApiKeyToCloud('');
   const inp=document.getElementById('co-apikey-input');if(inp)inp.value='';
   renderCoApiKeyStatus();updateApiKeyBtn();
   alert('AI key cleared from this device.');
@@ -4562,9 +4562,12 @@ function resetLogo(){try{localStorage.removeItem('apex_logo');delete propData._l
 
 // ====== AI KEY ======
 
+// AI key synced with the signed-in account: stored in its own row (id='secrets'), never in the main data, backups or exports
+async function pushApiKeyToCloud(k){if(!_authSession())return false;try{const r=await sbFetch('/rest/v1/apex_data',{method:'POST',headers:{'Prefer':'resolution=merge-duplicates'},body:JSON.stringify({id:'secrets',data:{anthropicKey:k||''},updated_at:new Date().toISOString()})});return r.ok;}catch(e){console.warn('key sync failed',e);return false;}}
+async function pullApiKeyFromCloud(){if(!_authSession()||localStorage.getItem('apex_anthropic_key'))return;try{const r=await sbFetch('/rest/v1/apex_data?id=eq.secrets&select=data',{method:'GET'});if(!r.ok)return;const rows=await r.json();const k=rows?.[0]?.data?.anthropicKey;if(k&&k.startsWith('sk-ant-')&&!k.startsWith('sk-ant-api03-fxg_q-')){localStorage.setItem('apex_anthropic_key',k);updateApiKeyBtn();try{renderCoApiKeyStatus();}catch(e){}}}catch(e){console.warn('key pull failed',e);}}
 function getApiKey(){const k=localStorage.getItem('apex_anthropic_key')||'';if(k.startsWith('sk-ant-api03-fxg_q-')){localStorage.removeItem('apex_anthropic_key');return '';}return k;} // revoked key auto-cleared; key is entered per device in Settings and never stored in code or cloud
-function saveApiKey(){const k=document.getElementById('apikey-input')?.value.trim();if(k){localStorage.setItem('apex_anthropic_key',k);save();}updateApiKeyBtn();closeModal('m-apikey');}
-function clearApiKey(){localStorage.removeItem('apex_anthropic_key');updateApiKeyBtn();}
+function saveApiKey(){const k=document.getElementById('apikey-input')?.value.trim();if(k){localStorage.setItem('apex_anthropic_key',k);pushApiKeyToCloud(k);}updateApiKeyBtn();closeModal('m-apikey');}
+function clearApiKey(){localStorage.removeItem('apex_anthropic_key');pushApiKeyToCloud('');updateApiKeyBtn();}
 function updateApiKeyBtn(){
   const hb=document.getElementById('api-key-btn');if(hb)hb.style.display=(!IS_CLAUDE_AI&&!getApiKey())?'':'none';
   const k=getApiKey();const btn=document.getElementById('apikey-btn');
@@ -4627,7 +4630,7 @@ function updateAuthStatus(){
   }
 }
 
-function initPin(){console.log("Apex Homes v2026-12-15-D loaded");
+function initPin(){console.log("Apex Homes v2026-12-18-A loaded");
   initAuth();
   const s=document.getElementById('pin-screen');if(!s)return;
   if(sessionStorage.getItem('apex_unlocked')==='1'){s.style.display='none';return;}
@@ -5774,6 +5777,7 @@ async function autoUploadPendingDocs(){
 }
 
 loadData().then(()=>{
+  pullApiKeyFromCloud();
   try{
     // Apply logo from cloud if available (beats localStorage)
     if(propData._logo){applyCustomLogo(propData._logo,true);}else{const ls=localStorage.getItem('apex_logo');if(ls)applyCustomLogo(ls,true);}
@@ -6669,10 +6673,10 @@ document.addEventListener('DOMContentLoaded',()=>{try{updateApiKeyBtn();}catch(e
 if(document.readyState!=='loading'){try{updateApiKeyBtn();}catch(e){}}
 
 // Auto-update: if the live site has a newer version than this page, reload once to get it
-const APP_VERSION='v2026-12-15-D';
+const APP_VERSION='v2026-12-18-A';
 async function _checkForUpdate(){try{const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/<!-- APEX (v[\d-]+-[A-Z]) -->/);if(m&&m[1]!==APP_VERSION&&sessionStorage.getItem('apex_upd')!==m[1]){sessionStorage.setItem('apex_upd',m[1]);location.replace(location.pathname+'?v='+Date.now());}}catch(e){}}
 setTimeout(_checkForUpdate,3000);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')_checkForUpdate();});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){_checkForUpdate();pullApiKeyFromCloud();}});
 </script>
 
 <div class="mo" id="m-asset" onclick="if(event.target===this)closeModal('m-asset')">

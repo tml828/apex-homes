@@ -44,7 +44,7 @@ Property keys are always lowercase, no spaces.
 
 1. **`html { width:100vw !important }`** — must stay. Without it the page collapses to 16px wide and goes blank. Never add `html` to any `.ico` selector.
 
-2. **Anthropic key is NEVER hardcoded** (changed 2026-12-15) — the old hardcoded key was found in the public repo and disabled by Anthropic. `getApiKey()` reads only localStorage `apex_anthropic_key`, entered per device via the 🔑 key button / Company tab; it auto-clears the revoked key. Never put an Anthropic key in code, git, or the cloud payload. `SB_KEY` (Supabase anon key) stays hardcoded — it is public by design and protected by RLS.
+2. **Anthropic key is NEVER hardcoded** (changed 2026-12-15) — the old hardcoded key was found in the public repo and disabled by Anthropic. Never put an Anthropic key in code or git. `getApiKey()` reads localStorage `apex_anthropic_key` and auto-clears the revoked key. Since 2026-12-18 the key also syncs with the signed-in account in its own Supabase row `id='secrets'` (`pushApiKeyToCloud` / `pullApiKeyFromCloud`), so a device that loses it (iOS deletes site data) gets it back after sign-in. Never put the key in the `main` payload, backups or exports. `SB_KEY` (Supabase anon key) stays hardcoded — it is public by design and protected by RLS.
 
 3. **Async upload functions** — `handleExpReceipt`, `handleEditExpReceipt`, `uploadToStorage`, `processReceiptImage` must ALL be `async`. Without it, `await` silently returns `undefined` and uploads fail silently.
 
@@ -328,7 +328,7 @@ Property keys are always lowercase, no spaces.
 - Closing Statement tab: **Clear / Cancel button** added (`clearClosingUpload(key)`) — grey ✕ Clear button appears as soon as a file is picked; resets status, preview, file input, and `window._closingData[key]`; hidden until a file is uploaded
 - Closing statement import: sale/purchase price no longer imported as a credit expense — AI prompt strengthened to exclude Sale Price from credits array; safety filter in `importClosingStatement` skips any credit entry whose amount matches `transactionPrice` (within $1)
 - Dashboard property cards sorted by purchase date descending (newest first); properties with no `pdate` sort to top (treated as most recent); `renderPropCards` applies sort before filter
-- Version string bumped to `v2026-11-26-A` (now `v2026-12-15-D`) in HTML comment and `initPin` console log to bust browser cache
+- Version string bumped to `v2026-11-26-A` (now `v2026-12-18-A`) in HTML comment and `initPin` console log to bust browser cache
 - **IRS rate constants extracted**: `IRS_SE_TAX_RATE = 0.1413`, `IRS_CAP_PASSENGER_CAR = 12200`, `IRS_CAP_HEAVY_SUV = 28900` — defined near top of script; all 3 uses of `0.1413` and both asset cap magic numbers replaced with constants; update each January
 - Bonus depreciation label corrected: was "60% in 2024, 40% in 2025" (stale); now "40% in 2025, 20% in 2026"; default bonus % changed from 60 → 20 in `openAddAsset`, `openEditAsset`, `saveAsset`, `assetDeduction`, and `updateAssetCalc`
 - **Software / Subscriptions** added to credit dropdowns (`cr-cat`, `eecr-cat`) — was in expense dropdowns but missing from credit dropdowns, blocking software refund recording
@@ -365,6 +365,8 @@ Property keys are always lowercase, no spaces.
 
 - **Cloud no longer restores an AI key (2026-12-15)**: `loadData` used to copy `anthropicKey` from old cloud data into localStorage when a device had none, which could put an old key back on a phone. Removed. Version `v2026-12-15-D`
 
+- **AI key syncs with the account (2026-12-18)**: user kept re-entering the key on iPhone because iOS deletes site storage (the hardcoded fallback used to hide this). The key is now saved to Supabase row `id='secrets'` (RLS: authenticated only; not matched by the `backup-*` listing, not in `main`). Saving or clearing on any device pushes it; `pullApiKeyFromCloud()` runs at startup and when the app returns to view, only if the device has no key. Verified in headless Chromium (iPhone 13): key pulled from cloud, save pushes to `secrets`, `propData` holds no key, no script errors. Version `v2026-12-18-A`
+
 ---
 
 ## Developer Rules (Ongoing)
@@ -377,7 +379,7 @@ Property keys are always lowercase, no spaces.
 ## Audit Scores (last assessed 2026-11-27)
 | Area | Score | Main remaining gap |
 |---|---|---|
-| Security | 64/100 | AI key lives in browser localStorage per device (still visible to anyone with the unlocked device); a server-side proxy would be safer |
+| Security | 64/100 | AI key is readable by the signed-in browser (localStorage + `secrets` row); a server-side proxy would keep it off devices entirely |
 | Performance | 74/100 | `refreshSite()` still rebuilds full DOM on tab switches and year changes |
 | Reliability | 86/100 | Offline-start then edit can still push a stale local copy over newer cloud data (needs a merge strategy) |
 | Data Integrity | 90/100 | Whole-document last-write-wins sync: two devices editing within ~5s can drop each other's change |
