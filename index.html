@@ -73,7 +73,7 @@ DATA BACKUP REMINDER:
     Company tab → Export Backup → save JSON file weekly to iCloud/Google Drive.
     Restore: Company tab → Restore Backup → select the JSON file.
 -->
-<!-- APEX v2026-12-18-A -->
+<!-- APEX v2026-12-19-A -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -1016,7 +1016,7 @@ input[type="date"],input[type="time"],input[type="datetime-local"]{color:#fff !i
           <div class="pl-row"><span>Beginning inventory</span><span id="bs-begin-inv">$0.00</span></div>
           <div class="pl-row"><span>Property acquisitions</span><span id="tax-acquisitions">—</span></div>
           <div class="pl-row"><span>Renovation expenses</span><span id="tax-total-exp">—</span></div>
-          <div class="pl-row"><span>Ending inventory (active properties)</span><span id="tax-active-allin">—</span></div>
+          <div class="pl-row"><span>Ending inventory (unsold flips: purchase + rehab)</span><span id="tax-active-allin">—</span></div>
         </div>
         <div class="pl-sec"><div class="pl-sec-title">Deductible Business Expenses</div>
           <div class="pl-row"><span>Advertising (Line 8)</span><span id="tax-ded-advertising">—</span></div>
@@ -2463,6 +2463,16 @@ function propStatus(p){
 }
 function allE(p){return extra[p]||[];}
 function eTotal(p,yr){const ex=allE(p);if(!yr)return ex.reduce((s,e)=>s+(e.credit?-1:1)*(parseFloat(e.a||e.amount||0)),0);return ex.filter(e=>(e.dt||e.date||"").startsWith(String(yr))).reduce((s,e)=>s+(e.credit?-1:1)*(parseFloat(e.a||e.amount||0)),0);}
+// Flip inventory rule (2026-12-19): rehab costs on a property are capitalized and deducted in its SALE year
+// (with the purchase price). Carrying costs and overhead are deducted when paid (small-business 263A exemption).
+const CAP_CATS=new Set(['Labor / Contractor','Materials & Supplies','Painting','Plumbing','Electrical','Permits & Fees','Landscaping','Equipment / Truck Rental','Closing Costs']);
+function _isCapExp(e){return CAP_CATS.has(e.c||e.cat||'');}
+function _expAmt(e){return (e.credit?-1:1)*(parseFloat(e.a||e.amount||0)||0);}
+function _saleYear(p){return String(getProp(p).sdate||'').slice(0,4);}
+function taxPropExpList(p,yr){const y=String(yr);if(p==='general')return allE(p).filter(e=>(e.dt||e.date||'').startsWith(y));const sy=_saleYear(p);return allE(p).filter(e=>_isCapExp(e)?sy===y:(e.dt||e.date||'').startsWith(y));}
+function taxPropExp(p,yr){return taxPropExpList(p,yr).reduce((s,e)=>s+_expAmt(e),0);}
+function taxDeductibleExp(yr){return [...getPropKeys(),'general'].flatMap(p=>taxPropExpList(p,yr));}
+function taxInventory(yr){const y=String(yr);return getPropKeys().reduce((s,p)=>{const pr=getProp(p);const sy=_saleYear(p);if(sy&&sy<=y)return s;const pd=String(pr.pdate||'').slice(0,4);const purch=(pd&&pd<=y)?(parseFloat(pr.purchase)||0):0;const rehab=allE(p).filter(e=>_isCapExp(e)&&(e.dt||e.date||'').slice(0,4)<=y).reduce((t,e)=>t+_expAmt(e),0);return s+purch+rehab;},0);}
 
 
 
@@ -2473,13 +2483,13 @@ function exportTaxPDF(){
   const otherIncomePDF=incomeTotal(taxYear);
   const totalRevenuePDF=revenue+otherIncomePDF;
   const acquisitions=props.filter(p=>propSold(p,taxYear)>0).reduce((s,p)=>s+propPurchase(p,taxYear),0);
-  const totalExp=[...props,'general'].reduce((s,p)=>s+eTotal(p,taxYear),0);
+  const totalExp=taxDeductibleExp(taxYear).reduce((s,e)=>s+_expAmt(e),0);
   setEl('pl-fy-year',taxYear);setEl('sc-fy-year',taxYear);
   const totalMiles=(window._mileage||[]).filter(t=>{const yr=String(taxYear);const d=String(t.date||t.dt||'');const de=String(t.dateEnd||'');return d.startsWith(yr)||(!d&&de.startsWith(yr));}).reduce((s,t)=>s+t.miles,0);
   const mileDeduction=totalMiles*rate;
   const $ =n=>n.toLocaleString('en-US',{minimumFractionDigits:2});
   // Schedule C deduction categories
-  const allExpenses=[...props,'general'].flatMap(p=>allE(p)).filter(e=>(e.dt||e.date||'').startsWith(String(taxYear)));
+  const allExpenses=taxDeductibleExp(taxYear);
   const catMap={};
   allExpenses.forEach(e=>{const c=e.c||e.cat||'Other';const sign=e.credit?-1:1;catMap[c]=(catMap[c]||0)+sign*(parseFloat(e.a||e.amount)||0);});
   const mealsGross=catMap['Meals (50% deductible)']||0;
@@ -2543,7 +2553,7 @@ function exportTaxPDF(){
   <h3>Per-Property Breakdown</h3>
   <table>
     <tr><th>Property</th><th>Purchase Price</th><th>Sale Price</th><th>Expenses</th><th>Net</th></tr>
-    ${props.map(p=>{const pr=getProp(p);const exp=eTotal(p,taxYear);const sold=propSold(p,taxYear);const purch=propPurchase(p,taxYear);const net=sold-purch-exp;return`<tr><td>${he(pr.addr||p)}</td><td>$${$(purch)}</td><td>${sold>0?'$'+$(sold):'(active)'}</td><td>$${$(exp)}</td><td class="${net>=0?'green':'red'}">$${$(net)}</td></tr>`;}).join('')}
+    ${props.map(p=>{const pr=getProp(p);const exp=taxPropExp(p,taxYear);const sold=propSold(p,taxYear);const purch=propPurchase(p,taxYear);const net=sold-purch-exp;return`<tr><td>${he(pr.addr||p)}</td><td>$${$(purch)}</td><td>${sold>0?'$'+$(sold):'(active)'}</td><td>$${$(exp)}</td><td class="${net>=0?'green':'red'}">$${$(net)}</td></tr>`;}).join('')}
   </table>
 
   <h3>Schedule C Expenses by Category</h3>
@@ -2597,9 +2607,9 @@ function exportTaxCSV(){
   const otherIncomeCSV=incomeTotal(taxYear);
   const totalRevenueCSV=revenue+otherIncomeCSV;
   const acquisitions=props.filter(p=>propSold(p,taxYear)>0).reduce((s,p)=>s+propPurchase(p,taxYear),0);
-  const totalExp=[...props,'general'].reduce((s,p)=>s+eTotal(p,taxYear),0);
+  const totalExp=taxDeductibleExp(taxYear).reduce((s,e)=>s+_expAmt(e),0);
   // Schedule C deduction breakdown by category
-  const allExpenses=[...props,'general'].flatMap(p=>allE(p)).filter(e=>(e.dt||e.date||'').startsWith(String(taxYear)));
+  const allExpenses=taxDeductibleExp(taxYear);
   const catMap={};
   allExpenses.forEach(e=>{const c=e.c||e.cat||'Other';const sign=e.credit?-1:1;catMap[c]=(catMap[c]||0)+sign*(parseFloat(e.a||e.amount)||0);});
   const mealsGross=catMap['Meals (50% deductible)']||0;
@@ -2614,7 +2624,7 @@ function exportTaxCSV(){
   // Per-property breakdown
   const propRows=props.map(p=>{
     const pr=getProp(p);
-    const exp=eTotal(p,taxYear);
+    const exp=taxPropExp(p,taxYear);
     const sold=propSold(p,taxYear);
     const purch=propPurchase(p,taxYear);
     return[pr.addr||p, purch.toFixed(2), sold.toFixed(2), exp.toFixed(2), (sold-purch-exp).toFixed(2)];
@@ -4630,7 +4640,7 @@ function updateAuthStatus(){
   }
 }
 
-function initPin(){console.log("Apex Homes v2026-12-18-A loaded");
+function initPin(){console.log("Apex Homes v2026-12-19-A loaded");
   initAuth();
   const s=document.getElementById('pin-screen');if(!s)return;
   if(sessionStorage.getItem('apex_unlocked')==='1'){s.style.display='none';return;}
@@ -4882,7 +4892,7 @@ function saveNewProp(){
 function refreshSite(scope){
   const props=getPropKeys();
   const revenue=props.reduce((s,p)=>s+propSold(p,taxYear),0);
-  const totalExp=[...props,"general"].reduce((s,p)=>s+eTotal(p,taxYear),0);
+  const totalExp=taxDeductibleExp(taxYear).reduce((s,e)=>s+_expAmt(e),0);
   const acquisitions=props.filter(p=>propSold(p,taxYear)>0).reduce((s,p)=>s+propPurchase(p,taxYear),0);
   const soldProps2=props.filter(p=>propSold(p,taxYear)>0);
   // A sold flip's realized profit includes everything spent on it, even in earlier years
@@ -4928,7 +4938,7 @@ function refreshSite(scope){
     if(plBody){plBody.innerHTML=soldProps.map(p=>`<div class="pl-row"><span>${esc(getProp(p).addr||p)} (sold)</span><span style="color:var(--green)">${fmt(propSold(p,taxYear))}</span></div>`).join('');}
     const plExpEl=document.getElementById('pl-exp-rows');
     if(plExpEl){
-      const allExp=[...props,'general'].flatMap(p=>allE(p)).filter(e=>(e.dt||e.date||'').startsWith(String(taxYear)));
+      const allExp=taxDeductibleExp(taxYear);
       const catTotals={};
       allExp.forEach(e=>{const c=e.c||e.cat||'Other';const sign=e.credit?-1:1;catTotals[c]=(catTotals[c]||0)+sign*(parseFloat(e.a||e.amount)||0);});
       const sorted=Object.entries(catTotals).sort((a,b)=>b[1]-a[1]);
@@ -4950,14 +4960,14 @@ function refreshSite(scope){
   const plNetEl=document.getElementById("pl-net-row");if(plNetEl)plNetEl.style.color=plNet>=0?'var(--green)':'var(--red)';
   
   // Dynamic Schedule C deductions by category
-  const allExpenses=[...props,'general'].flatMap(p=>allE(p)).filter(e=>(e.dt||e.date||'').startsWith(String(taxYear)));
+  const allExpenses=taxDeductibleExp(taxYear);
   const catMap={};allExpenses.forEach(e=>{const c=e.c||e.cat||'Other';const sign=e.credit?-1:1;catMap[c]=(catMap[c]||0)+sign*(parseFloat(e.a||e.amount)||0);});
   setEl('tax-ded-advertising',fmt(catMap['Marketing / Advertising']||0));
   setEl('tax-ded-legal',fmt(catMap['Legal / Accounting']||0));
   setEl('tax-ded-software',fmt(catMap['Software / Subscriptions']||0));
   setEl('tax-ded-insurance',fmt(catMap['Insurance']||0));
   setEl('tax-ded-taxes',fmt((catMap['Property Tax']||0)+(catMap['Permits & Fees']||0)));
-  setEl('tax-active-allin',fmt(activeAllin));
+  setEl('tax-active-allin',fmt(taxInventory(taxYear)));
   // Mileage deduction (Line 9) + meals addback (50% non-deductible half) + asset deductions
   const netProfitAfterMileage=netProfitFull-mileDeduction-assetDed-assetInt+mealsAll*0.5;
   const seTaxAmt=Math.max(0,netProfitAfterMileage*IRS_SE_TAX_RATE);
@@ -6673,7 +6683,7 @@ document.addEventListener('DOMContentLoaded',()=>{try{updateApiKeyBtn();}catch(e
 if(document.readyState!=='loading'){try{updateApiKeyBtn();}catch(e){}}
 
 // Auto-update: if the live site has a newer version than this page, reload once to get it
-const APP_VERSION='v2026-12-18-A';
+const APP_VERSION='v2026-12-19-A';
 async function _checkForUpdate(){try{const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/<!-- APEX (v[\d-]+-[A-Z]) -->/);if(m&&m[1]!==APP_VERSION&&sessionStorage.getItem('apex_upd')!==m[1]){sessionStorage.setItem('apex_upd',m[1]);location.replace(location.pathname+'?v='+Date.now());}}catch(e){}}
 setTimeout(_checkForUpdate,3000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){_checkForUpdate();pullApiKeyFromCloud();}});
