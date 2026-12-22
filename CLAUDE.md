@@ -287,7 +287,7 @@ Property keys are always lowercase, no spaces.
 - `ohioAutocomplete` debounced with 350ms `window._ohioTimer`; fetch wrapped in try/catch
 - `pl-stat-net` stat card now updated after `plNet` is computed (fully adjusted for mileage, assets, meals)
 - `taxYear` default changed from hardcoded `2026` to `new Date().getFullYear()`
-- `renderTaxYearBtns` start year changed from 2026 to 2024
+- `renderTaxYearBtns` start year is 2026 (business started 2026; 2024/2025 buttons removed 2026-12-22)
 - Financing tab added to every property page: `propData._loans[key]` array stores loan objects (type, lender, amount, rate %, startDate, endDate, interestOnly, notes); `getLoans(p)`, `totalActiveLoans()` helpers; `openAddLoan/openEditLoan/saveLoan/deleteLoan/renderLoans/logLoanPayment` manage the shared `#m-loan` modal; each active loan card shows a green **+ Log Payment** button (`logLoanPayment`) that opens the Add Expense modal pre-filled with today's date, calculated monthly interest, and category "Financing / Interest" (Schedule C Line 16) — user adjusts actual amount before saving; balance sheet auto-detects total from `totalActiveLoans()`
 - Return badges (RETURNED/PARTIAL RETURN) clipped on mobile — description text now in its own `<span>` with ellipsis; badges render in a wrapping flex row below so they're always visible on narrow screens
 - `changePin()` skips current-PIN check when no PIN stored in localStorage (first device setup)
@@ -328,7 +328,7 @@ Property keys are always lowercase, no spaces.
 - Closing Statement tab: **Clear / Cancel button** added (`clearClosingUpload(key)`) — grey ✕ Clear button appears as soon as a file is picked; resets status, preview, file input, and `window._closingData[key]`; hidden until a file is uploaded
 - Closing statement import: sale/purchase price no longer imported as a credit expense — AI prompt strengthened to exclude Sale Price from credits array; safety filter in `importClosingStatement` skips any credit entry whose amount matches `transactionPrice` (within $1)
 - Dashboard property cards sorted by purchase date descending (newest first); properties with no `pdate` sort to top (treated as most recent); `renderPropCards` applies sort before filter
-- Version string bumped to `v2026-11-26-A` (now `v2026-12-22-B`) in HTML comment and `initPin` console log to bust browser cache
+- Version string bumped to `v2026-11-26-A` (now `v2026-12-22-C`) in HTML comment and `initPin` console log to bust browser cache
 - **IRS rate constants extracted**: `IRS_SE_TAX_RATE = 0.1413`, `IRS_CAP_PASSENGER_CAR = 12200`, `IRS_CAP_HEAVY_SUV = 28900` — defined near top of script; all 3 uses of `0.1413` and both asset cap magic numbers replaced with constants; update each January
 - Bonus depreciation label corrected: was "60% in 2024, 40% in 2025" (stale); now "40% in 2025, 20% in 2026"; default bonus % changed from 60 → 20 in `openAddAsset`, `openEditAsset`, `saveAsset`, `assetDeduction`, and `updateAssetCalc`
 - **Software / Subscriptions** added to credit dropdowns (`cr-cat`, `eecr-cat`) — was in expense dropdowns but missing from credit dropdowns, blocking software refund recording
