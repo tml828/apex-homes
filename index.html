@@ -73,7 +73,7 @@ DATA BACKUP REMINDER:
     Company tab → Export Backup → save JSON file weekly to iCloud/Google Drive.
     Restore: Company tab → Restore Backup → select the JSON file.
 -->
-<!-- APEX v2026-12-22-A -->
+<!-- APEX v2026-12-22-B -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -4534,7 +4534,7 @@ function renderTaxYearBtns(){
   let h='';for(let y=start;y<=cur;y++)h+=`<button onclick="setTaxYear(${y})" class="btn btn-sm${y===taxYear?' btn-primary':''}" style="border:none;padding:4px 14px;border-radius:7px;font-size:12.5px" data-yr="${y}">${y}</button>`;
   c.innerHTML=h;
 }
-function setTaxYear(yr){taxYear=yr;renderTaxYearBtns();refreshSite();}
+function setTaxYear(yr){taxYear=yr;renderTaxYearBtns();refreshSite();try{renderMileage();}catch(e){console.warn('mileage',e);}}
 function updateBalanceSheet(){
   const props=getPropKeys();
   const activeProps=props.filter(p=>{const st=propStatus(p);return st!=="Sold"&&st!=="Inactive"&&st!=="Closed";});
@@ -4640,7 +4640,7 @@ function updateAuthStatus(){
   }
 }
 
-function initPin(){console.log("Apex Homes v2026-12-22-A loaded");
+function initPin(){console.log("Apex Homes v2026-12-22-B loaded");
   initAuth();
   const s=document.getElementById('pin-screen');if(!s)return;
   if(sessionStorage.getItem('apex_unlocked')==='1'){s.style.display='none';return;}
@@ -6684,7 +6684,7 @@ document.addEventListener('DOMContentLoaded',()=>{try{updateApiKeyBtn();}catch(e
 if(document.readyState!=='loading'){try{updateApiKeyBtn();}catch(e){}}
 
 // Auto-update: if the live site has a newer version than this page, reload once to get it
-const APP_VERSION='v2026-12-22-A';
+const APP_VERSION='v2026-12-22-B';
 async function _checkForUpdate(){try{const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/<!-- APEX (v[\d-]+-[A-Z]) -->/);if(m&&m[1]!==APP_VERSION&&sessionStorage.getItem('apex_upd')!==m[1]){sessionStorage.setItem('apex_upd',m[1]);location.replace(location.pathname+'?v='+Date.now());}}catch(e){}}
 setTimeout(_checkForUpdate,3000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){_checkForUpdate();pullApiKeyFromCloud();}});

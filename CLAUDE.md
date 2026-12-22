@@ -328,7 +328,7 @@ Property keys are always lowercase, no spaces.
 - Closing Statement tab: **Clear / Cancel button** added (`clearClosingUpload(key)`) — grey ✕ Clear button appears as soon as a file is picked; resets status, preview, file input, and `window._closingData[key]`; hidden until a file is uploaded
 - Closing statement import: sale/purchase price no longer imported as a credit expense — AI prompt strengthened to exclude Sale Price from credits array; safety filter in `importClosingStatement` skips any credit entry whose amount matches `transactionPrice` (within $1)
 - Dashboard property cards sorted by purchase date descending (newest first); properties with no `pdate` sort to top (treated as most recent); `renderPropCards` applies sort before filter
-- Version string bumped to `v2026-11-26-A` (now `v2026-12-22-A`) in HTML comment and `initPin` console log to bust browser cache
+- Version string bumped to `v2026-11-26-A` (now `v2026-12-22-B`) in HTML comment and `initPin` console log to bust browser cache
 - **IRS rate constants extracted**: `IRS_SE_TAX_RATE = 0.1413`, `IRS_CAP_PASSENGER_CAR = 12200`, `IRS_CAP_HEAVY_SUV = 28900` — defined near top of script; all 3 uses of `0.1413` and both asset cap magic numbers replaced with constants; update each January
 - Bonus depreciation label corrected: was "60% in 2024, 40% in 2025" (stale); now "40% in 2025, 20% in 2026"; default bonus % changed from 60 → 20 in `openAddAsset`, `openEditAsset`, `saveAsset`, `assetDeduction`, and `updateAssetCalc`
 - **Software / Subscriptions** added to credit dropdowns (`cr-cat`, `eecr-cat`) — was in expense dropdowns but missing from credit dropdowns, blocking software refund recording
@@ -365,7 +365,7 @@ Property keys are always lowercase, no spaces.
 
 - **Cloud no longer restores an AI key (2026-12-15)**: `loadData` used to copy `anthropicKey` from old cloud data into localStorage when a device had none, which could put an old key back on a phone. Removed. Version `v2026-12-15-D`
 
-- **Tax year buttons never showed (2026-12-22)**: `renderTaxYearBtns()` was defined but never called at startup, so the Tax page had no year picker and every view was stuck on the current year (a mileage trip starting in 2025 looked missing). Now called in `loadData().then()`. Version `v2026-12-22-A`
+- **Tax year buttons never showed (2026-12-22)**: `renderTaxYearBtns()` was defined but never called at startup, so the Tax page had no year picker and every view was stuck on the current year (a mileage trip starting in 2025 looked missing). Now called in `loadData().then()`. Also `setTaxYear` now calls `renderMileage()` — the trip list wasn't redrawn on year change, so 2026 trips showed under 2025. Version `v2026-12-22-B`
 
 - **Flip rehab costs capitalized (2026-12-19)**: Tax page, P&L, PDF and CSV deducted rehab on unsold flips in the year paid. Now rehab categories move to the sale year with the purchase price (inventory / COGS); carrying costs and overhead stay deducted when paid (small-business §263A exemption). Ending inventory line now shows purchase + rehab on unsold flips. Note: this also changes figures for past tax years already filed. Dashboard unchanged. Version `v2026-12-19-A`
 
